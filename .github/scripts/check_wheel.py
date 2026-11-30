@@ -10,6 +10,7 @@ from pathlib import Path
 
 def main() -> None:
     """Встановити wheel і перевірити обидві точки входу поза проєктом."""
+    sample = Path("data/input.csv").resolve(strict=True)
     with Path("pyproject.toml").open("rb") as source:
         project = tomllib.load(source)["project"]
 
@@ -30,7 +31,10 @@ def main() -> None:
             cwd=environment,
             check=True,
         )
-        for invocation in ([python, "-m", module], [command]):
+        invalid = environment / "invalid.csv"
+        invalid.write_text("wrong,header\n", encoding="utf-8")
+        expected_report = None
+        for index, invocation in enumerate(([python, "-m", module], [command])):
             result = subprocess.run(
                 [*invocation, "--version"],
                 cwd=environment,
@@ -41,9 +45,40 @@ def main() -> None:
             if result.stdout.strip() != project["version"]:
                 raise SystemExit(f"Неочікувана версія: {result.stdout!r}")
 
-            result = subprocess.run(invocation, cwd=environment, capture_output=True)
+            result = subprocess.run(
+                invocation, cwd=environment, capture_output=True, check=False
+            )
             if result.returncode != 2:
                 raise SystemExit(f"Очікувався код 2, отримано {result.returncode}")
+
+            output = environment / f"report-{index}.txt"
+            subprocess.run([*invocation, sample, output], cwd=environment, check=True)
+            content = output.read_bytes()
+            if not content.strip() or b"\r" in content or not content.endswith(b"\n"):
+                raise SystemExit("Звіт має бути непорожнім текстом із переносами LF")
+            content.decode("utf-8")
+            if expected_report is not None and content != expected_report:
+                raise SystemExit("Різні точки входу сформували різні звіти")
+            expected_report = content
+            if module == "kzp_lab06.cli":
+                streamed = environment / f"stream-{index}.txt"
+                subprocess.run(
+                    [*invocation, sample, streamed, "--stream"],
+                    cwd=environment,
+                    check=True,
+                )
+                if streamed.read_bytes() != content:
+                    raise SystemExit("Потоковий звіт відрізняється від базового")
+
+            bad_output = environment / f"bad-report-{index}.txt"
+            result = subprocess.run(
+                [*invocation, invalid, bad_output],
+                cwd=environment,
+                capture_output=True,
+                check=False,
+            )
+            if result.returncode != 1 or not result.stderr or bad_output.exists():
+                raise SystemExit("Хибні дані мають дати код 1 без створення звіту")
 
 
 if __name__ == "__main__":

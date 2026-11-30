@@ -31,6 +31,7 @@ jobs:
       - name: Test, lint and build each lab
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
           foreach ($lab in @('LAB_06', 'LAB_07')) {
             if (!(Test-Path "$lab/pyproject.toml")) {

@@ -1,54 +1,90 @@
 # LAB_06 · Метеостанція
 
-Варіант 18. Пакет потребує Python 3.11 або новішого. Для локальної роботи
-й CI обрано Python 3.12. Команди нижче запускаються з каталогу `LAB_06`.
+Варіант 18. Програма читає вимірювання з CSV, відбирає записи зі швидкістю
+вітру строго більшою за поріг і показує температурний підсумок у консолі та записує його у файл UTF-8.
+Потрібен Python 3.11 або новіший. У CI використовується Python 3.12.
 
-## Bash
+## Встановлення та запуск
+
+Виконуй команди з каталогу `LAB_06`.
+
+Bash
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
-python -m kzp_lab06.cli --help
-kzp-lab06 --version
-python -m pytest
-python -m ruff check .
-python -m ruff format --check .
-python -m build
-python ../.github/scripts/check_wheel.py
+python -m kzp_lab06.cli data/input.csv reports/summary.txt
 ```
 
-## PowerShell
+Windows PowerShell
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m kzp_lab06.cli --help
-.\.venv\Scripts\kzp-lab06.exe --version
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m ruff format --check .
-.\.venv\Scripts\python.exe -m build
-.\.venv\Scripts\python.exe ../.github/scripts/check_wheel.py
+.\.venv\Scripts\python.exe -m kzp_lab06.cli data/input.csv reports/summary.txt
 ```
 
-`--help` показує два обов’язкові шляхи і завершується з кодом 0.
-`--version` друкує `0.1.0`. Запуск без аргументів дає код 2.
-Скрипт перевірки wheel очікує один файл `.whl` у `dist/`.
-На етапі каркаса команда з двома шляхами завершується з кодом 1
-із повідомленням про стан реалізації.
+У встановленому пакеті також є команда `kzp-lab06` із тими самими аргументами.
+Прапорець `--threshold 12` змінює поріг з 10.5 м/с.
+`--stream` використовує потокове читання, `--help` показує параметри,
+а `--version` друкує версію пакета.
 
-## Вхідні дані
-
-Контрольний файл [data/input.csv](data/input.csv) містить шість вимірювань.
-Кодування UTF-8, роздільник — кома.
+## Дані й підсумок
 
 ```csv
 date,temperature,humidity,pressure,wind
 2025-01-03,-6.5,82,1018.2,0
 ```
 
-Дата записується як `YYYY-MM-DD`. Температура задана в °C, вологість у %,
-тиск у гПа, вітер у м/с. Межовий запис має вітер `10.5` м/с.
-Приклад екранування тексту з комою є в
-[quoted-example.csv](tests/fixtures/quoted-example.csv).
+Дата має формат `YYYY-MM-DD`, температура — °C, вологість — %, тиск — гПа,
+вітер — м/с. Температура може бути від’ємною. Числа скінченні, вологість
+від 0 до 100, тиск більший за нуль, вітер невід’ємний. Заголовок без записів
+дає порожній підсумок. Вхід без заголовка або з хибним рядком дає помилку.
+
+Очікуваний звіт для [демонстраційних даних](data/input.csv).
+
+```text
+Метеостанція · аналіз вимірювань
+Відбір: вітер > 10.5 м/с
+Відібрано записів: 3
+Місяці: 2025-01, 2025-02
+Мінімальна температура: 1.50 °C
+Максимальна температура: 4.50 °C
+Середня температура за місяцями:
+  2025-01: 1.50 °C
+  2025-02: 3.75 °C
+```
+
+Повторні записи враховуються в агрегатах, кожен місяць виводиться один раз.
+
+| Код CLI | Результат |
+| --- | --- |
+| 0 | Звіт успішно записано, або показано довідку чи версію |
+| 1 | Помилка CSV, файлів або збіг шляхів джерела й звіту |
+| 2 | Хибні аргументи командного рядка |
+
+Модуль `loader` читає CSV через `DictReader` і перетворює значення,
+`errors` додає до помилки рядок і поле, `analysis` виконує відбір та
+агрегує дані, `reporting` форматує звіт. `cli` зв’язує ці етапи.
+
+## Тести, wheel і потокова обробка
+
+```bash
+python -m pytest
+python -m ruff check .
+python -m ruff format --check .
+python -m build
+python ../.github/scripts/check_wheel.py
+python -m kzp_lab06.benchmark --rows 50000
+```
+
+У PowerShell використовуй `.\.venv\Scripts\python.exe` замість `python`,
+якщо середовище не активоване. Перед повторною перевіркою wheel переконайся,
+що в `dist/` залишився один файл `.whl` потрібної версії.
+
+Бенчмарк генерує один CSV для обох режимів, порівнює підсумки та показує
+пікові Python-алокації через `tracemalloc`. Потоковий режим зберігає
+агрегати за місяцями, використовуючи генератор і `itertools.filterfalse`.
+Workflow GitHub Actions запускає тести, Ruff, збірку й перевірку
+встановленого wheel на Ubuntu, Windows і macOS.
