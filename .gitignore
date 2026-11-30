@@ -13,3 +13,5 @@ dist/
 **/reports/*
 !**/reports/.gitkeep
 **/local-output/
+
+/LAB_06/REPORT.md
