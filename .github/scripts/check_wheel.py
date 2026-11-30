@@ -1,4 +1,4 @@
-"""Перевірити встановлення й запуск wheel у чистому середовищі."""
+"""Перевірити встановлений wheel поза вихідним деревом."""
 
 import os
 import subprocess
@@ -9,8 +9,7 @@ from pathlib import Path
 
 
 def main() -> None:
-    """Встановити wheel і перевірити обидві точки входу поза проєктом."""
-    sample = Path("data/input.csv").resolve(strict=True)
+    """Встановити wheel і перевірити пакет та його точки входу."""
     with Path("pyproject.toml").open("rb") as source:
         project = tomllib.load(source)["project"]
 
@@ -18,19 +17,29 @@ def main() -> None:
     if len(wheels) != 1:
         raise SystemExit(f"Очікувався один wheel у dist/, знайдено {len(wheels)}")
     (wheel,) = wheels
-    ((script, entry_point),) = project["scripts"].items()
-    module, _ = entry_point.split(":")
+    scripts = project.get("scripts", {})
     with tempfile.TemporaryDirectory() as directory:
         environment = Path(directory)
         subprocess.run([sys.executable, "-m", "venv", environment], check=True)
         bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
         python = bin_dir / ("python.exe" if os.name == "nt" else "python")
-        command = bin_dir / (f"{script}.exe" if os.name == "nt" else script)
         subprocess.run(
             [python, "-m", "pip", "install", "--no-deps", wheel],
             cwd=environment,
             check=True,
         )
+        if project["name"] == "kzp-lab07" and not scripts:
+            subprocess.run(
+                [python, "-c", "from kzp_lab07.models import WeatherReading"],
+                cwd=environment,
+                check=True,
+            )
+            return
+
+        ((script, entry_point),) = scripts.items()
+        module, _ = entry_point.split(":")
+        command = bin_dir / (f"{script}.exe" if os.name == "nt" else script)
+        sample = Path("data/input.csv").resolve(strict=True)
         invalid = environment / "invalid.csv"
         invalid.write_text("wrong,header\n", encoding="utf-8")
         expected_report = None
