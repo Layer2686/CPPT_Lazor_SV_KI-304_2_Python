@@ -1,0 +1,2 @@
+include data/input.csv
+recursive-include tests/fixtures *.csv *.txt .gitattributes

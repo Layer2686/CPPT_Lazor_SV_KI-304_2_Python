@@ -1,4 +1,4 @@
-"""Перевірити встановлення й запуск wheel у чистому середовищі."""
+"""Перевірити встановлений wheel поза вихідним деревом."""
 
 import os
 import subprocess
@@ -9,8 +9,7 @@ from pathlib import Path
 
 
 def main() -> None:
-    """Встановити wheel і перевірити обидві точки входу поза проєктом."""
-    sample = Path("data/input.csv").resolve(strict=True)
+    """Встановити wheel і перевірити пакет та його точки входу."""
     with Path("pyproject.toml").open("rb") as source:
         project = tomllib.load(source)["project"]
 
@@ -20,17 +19,18 @@ def main() -> None:
     (wheel,) = wheels
     ((script, entry_point),) = project["scripts"].items()
     module, _ = entry_point.split(":")
+    sample = Path("data/input.csv").resolve(strict=True)
     with tempfile.TemporaryDirectory() as directory:
         environment = Path(directory)
         subprocess.run([sys.executable, "-m", "venv", environment], check=True)
         bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
         python = bin_dir / ("python.exe" if os.name == "nt" else "python")
-        command = bin_dir / (f"{script}.exe" if os.name == "nt" else script)
         subprocess.run(
             [python, "-m", "pip", "install", "--no-deps", wheel],
             cwd=environment,
             check=True,
         )
+        command = bin_dir / (f"{script}.exe" if os.name == "nt" else script)
         invalid = environment / "invalid.csv"
         invalid.write_text("wrong,header\n", encoding="utf-8")
         expected_report = None
@@ -69,6 +69,16 @@ def main() -> None:
                 )
                 if streamed.read_bytes() != content:
                     raise SystemExit("Потоковий звіт відрізняється від базового")
+            if module == "kzp_lab07.cli":
+                danger = environment / f"danger-{index}.txt"
+                subprocess.run(
+                    [*invocation, sample, danger, "--danger"],
+                    cwd=environment,
+                    check=True,
+                )
+                expected = "Небезпечні дні (індекс ≥ 20):\n  2025-02-02: 32.26\n"
+                if danger.read_bytes() != content + expected.encode("utf-8"):
+                    raise SystemExit("Некоректний звіт про небезпечні дні")
 
             bad_output = environment / f"bad-report-{index}.txt"
             result = subprocess.run(
