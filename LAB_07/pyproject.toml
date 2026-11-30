@@ -12,6 +12,9 @@ requires-python = ">=3.11"
 [project.optional-dependencies]
 dev = ["build", "pytest", "ruff"]
 
+[project.scripts]
+kzp-lab07 = "kzp_lab07.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

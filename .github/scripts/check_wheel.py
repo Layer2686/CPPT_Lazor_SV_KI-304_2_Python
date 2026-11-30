@@ -17,7 +17,9 @@ def main() -> None:
     if len(wheels) != 1:
         raise SystemExit(f"Очікувався один wheel у dist/, знайдено {len(wheels)}")
     (wheel,) = wheels
-    scripts = project.get("scripts", {})
+    ((script, entry_point),) = project["scripts"].items()
+    module, _ = entry_point.split(":")
+    sample = Path("data/input.csv").resolve(strict=True)
     with tempfile.TemporaryDirectory() as directory:
         environment = Path(directory)
         subprocess.run([sys.executable, "-m", "venv", environment], check=True)
@@ -28,18 +30,7 @@ def main() -> None:
             cwd=environment,
             check=True,
         )
-        if project["name"] == "kzp-lab07" and not scripts:
-            subprocess.run(
-                [python, "-c", "from kzp_lab07.models import WeatherReading"],
-                cwd=environment,
-                check=True,
-            )
-            return
-
-        ((script, entry_point),) = scripts.items()
-        module, _ = entry_point.split(":")
         command = bin_dir / (f"{script}.exe" if os.name == "nt" else script)
-        sample = Path("data/input.csv").resolve(strict=True)
         invalid = environment / "invalid.csv"
         invalid.write_text("wrong,header\n", encoding="utf-8")
         expected_report = None
@@ -78,6 +69,16 @@ def main() -> None:
                 )
                 if streamed.read_bytes() != content:
                     raise SystemExit("Потоковий звіт відрізняється від базового")
+            if module == "kzp_lab07.cli":
+                danger = environment / f"danger-{index}.txt"
+                subprocess.run(
+                    [*invocation, sample, danger, "--danger"],
+                    cwd=environment,
+                    check=True,
+                )
+                expected = "Небезпечні дні (індекс ≥ 20):\n  2025-02-02: 32.26\n"
+                if danger.read_bytes() != content + expected.encode("utf-8"):
+                    raise SystemExit("Некоректний звіт про небезпечні дні")
 
             bad_output = environment / f"bad-report-{index}.txt"
             result = subprocess.run(
