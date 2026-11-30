@@ -6,29 +6,66 @@
 
 ## Встановлення та запуск
 
-Команди з каталогу `LAB_07` у Bash.
+Виконуй команди з кореня репозиторію. Після запуску підсумок з’явиться
+в терміналі та у файлі `LAB_07/reports/danger.txt`.
+
+### Linux
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-python -m kzp_lab07.cli data/input.csv reports/summary.txt
-python -m kzp_lab07.cli data/input.csv reports/danger.txt --danger
+cd LAB_07
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m kzp_lab07.cli data/input.csv reports/danger.txt --danger
 ```
 
-У Windows PowerShell можна запустити Python прямо з venv.
+### macOS
+
+```zsh
+cd LAB_07
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m kzp_lab07.cli data/input.csv reports/danger.txt --danger
+```
+
+### Windows PowerShell
 
 ```powershell
+cd LAB_07
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe -m kzp_lab07.cli data/input.csv reports/danger.txt --danger
 ```
+
+За наявності Python Launcher у Windows замість `python -m venv .venv`
+також можна використати `py -3 -m venv .venv`.
 
 Команда `kzp-lab07` у встановленому пакеті приймає ті самі аргументи.
 `--help` показує довідку, `--version` — версію. `--threshold 12`
 змінює лише температурну вибірку. За замовчуванням до неї потрапляють
 записи з вітром строго понад 10.5 м/с. `--danger` додає блок небезпечних
 днів до консолі й вихідного файла.
+
+## Як працює програма
+
+1. Читає CSV, перевіряє дату й числові поля та створює об’єкт для кожного
+   вимірювання. Підтип залежить від швидкості вітру.
+2. Відбирає вимірювання, де вітер перевищує заданий поріг, і знаходить
+   мінімальну та максимальну температуру, середню за кожен місяць і
+   кількість відібраних записів.
+3. Якщо передано `--danger`, обчислює індекс із вітру й тиску для всіх
+   вимірювань. Додає до звіту дати, які досягли порога небезпеки.
+4. Друкує звіт у терміналі та записує його у файл UTF-8. На
+   [демонстраційних даних](data/input.csv) до температурної вибірки
+   потрапляють чотири записи, а небезпечний день один.
+
+```text
+Відібрано записів: 4
+...
+Небезпечні дні (індекс ≥ 20):
+  2025-02-02: 32.26
+```
+
+Для звичайного температурного звіту прибери прапорець `--danger`.
 
 | Код | Результат |
 | --- | --- |
@@ -66,15 +103,20 @@ python -m venv .venv
 побайтово, включно з UTF-8 і завершальним LF. Власний контекстний менеджер
 `open_measurements()` закриває вхідний файл навіть під час винятку.
 
-Команди з каталогу `LAB_07` у налаштованому venv.
+Команди з каталогу `LAB_07` в активованому venv.
 
 ```bash
+python -m pip install -e ".[dev]"
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .
 python -m build
 python ../.github/scripts/check_wheel.py
 ```
+
+У Windows PowerShell із неактивованим venv використовуй
+`.\.venv\Scripts\python.exe` замість `python`. У Linux і macOS —
+`.venv/bin/python`.
 
 Матриця GitHub Actions виконує ці перевірки для LAB_06 і LAB_07 на
 Ubuntu, Windows та macOS. Wheel перевіряється в чистому venv поза
